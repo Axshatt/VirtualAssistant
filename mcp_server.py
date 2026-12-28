@@ -532,8 +532,14 @@ def list_open_ports() -> str:
 def kill_port(port: int) -> str:
     """Kills the process running on a specific port."""
     try:
-        subprocess.run(f"lsof -ti:{port} | xargs kill -9", shell=True)
-        return f"Terminated the process running on port {port}, sir."
+        port_num = int(port)
+        if not (1 <= port_num <= 65535):
+            return f"Invalid port number: {port}."
+        lsof = subprocess.run(["lsof", f"-ti:{port_num}"], capture_output=True, text=True, check=False)
+        pids = [p.strip() for p in lsof.stdout.splitlines() if p.strip().isdigit()]
+        if pids:
+            subprocess.run(["kill", "-9", *pids], check=False)
+        return f"Terminated the process running on port {port_num}, sir."
     except Exception as e:
         return f"Error killing port {port}: {str(e)}"
 
@@ -550,8 +556,12 @@ def docker_status() -> str:
 def search_codebase(pattern: str, path: str = ".") -> str:
     """Searches for a text pattern in code files (.py, .js, .ts) in a given path."""
     try:
-        cmd = f"grep -r --include='*.py' --include='*.js' --include='*.ts' -n '{pattern}' {path}"
-        result = subprocess.run(cmd, shell=True, capture_output=True, text=True)
+        cmd = [
+            "grep", "-r",
+            "--include=*.py", "--include=*.js", "--include=*.ts",
+            "-n", "--", str(pattern), str(path),
+        ]
+        result = subprocess.run(cmd, shell=False, capture_output=True, text=True)
         return result.stdout[:2000] if result.stdout else f"No matches found for '{pattern}'."
     except Exception as e:
         return f"Error searching codebase: {str(e)}"
